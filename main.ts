@@ -119,7 +119,7 @@ function decide(batch: Batch): Order[] {
   // banks the minimum-trades guardrail, keeps early upside if the window
   // rips from hour one, and is small enough to cut within a few bars.
   if (batch.seq === warmup && held.size === 0) {
-    for (const sym of symbols) pushBuy(sym, equity * 0.05);
+    for (const sym of symbols) pushBuy(sym, equity * 0.035);
     lastRebalance = batch.seq;
     return orders;
   }
@@ -149,10 +149,10 @@ function decide(batch: Batch): Order[] {
   const med = median(all);
   const breadth = all.filter((x) => x > 0).length / Math.max(1, all.length);
   let gross = 0;
-  if (med > 0.7 && breadth >= 0.55) gross = 0.9;
-  else if (med > 0.35) gross = 0.65;
-  else if (med > 0) gross = 0.4;
-  else if (med > -0.35) gross = 0.18;
+  if (med > 0.7 && breadth >= 0.55) gross = 0.85;
+  else if (med > 0.35) gross = 0.55;
+  else if (med > 0) gross = 0.3;
+  else if (med > -0.35) gross = 0.12;
   const drawdown = peakEquity > 0 ? 1 - equity / peakEquity : 0;
   if (drawdown > 0.08) gross = Math.min(gross, 0.25);
   else if (drawdown > 0.05) gross = Math.min(gross, 0.5);
@@ -166,7 +166,7 @@ function decide(batch: Batch): Order[] {
     // only needs to avoid a clearly negative one to stay. Without the gap
     // between those bars the bot flips positions on hourly noise and the
     // 15 bps round trip eats the signal.
-    if (sc > 0.4) raw.set(sym, (sc - 0.25) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
+    if (sc > 0.55) raw.set(sym, (sc - 0.25) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
     else if (held.has(sym) && sc > -0.1) raw.set(sym, (sc + 0.35) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
   }
   const target = new Map<string, number>();

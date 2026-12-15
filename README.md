@@ -22,14 +22,14 @@ volatility**. Each symbol gets a momentum score — 6-hour and 18-hour log
 returns divided by its own hourly volatility, weighted 0.55/0.45 — so a
 move only counts if it is large for that asset. The median score and the
 breadth of positive scores across all seven symbols set gross exposure:
-90% in a broad rise, 65% / 40% / 18% as the tape weakens, and 0% in a
+85% in a broad rise, 55% / 30% / 12% as the tape weakens, and 0% in a
 broad fall, where holding cash is what beats buy-and-hold. Inside that
-gross, a new name needs a score above 0.4 to enter while a held name only
+gross, a new name needs a score above 0.55 to enter while a held name only
 needs to stay above −0.1 to remain (hysteresis against hourly whipsaw),
 weighted by score per unit of volatility and capped at 23.5% each.
 
 Guardrails are mechanical, not tuned to any window: an opening probe of
-5% in each of the seven symbols banks the minimum-trades rule and early
+3.5% in each of the seven symbols banks the minimum-trades rule and early
 upside; a position down 3.5% from cost or with a collapsed trend score is
 sold in full on any bar; rebalances run every sixth bar and only on gaps
 wider than 6% of equity, so hourly noise does not churn the 15 bps
