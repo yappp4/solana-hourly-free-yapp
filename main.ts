@@ -62,11 +62,11 @@ function hourlyVol(hist: number[]): number {
 function score(hist: number[]): number {
   if (hist.length < 3) return 0;
   const vol = hourlyVol(hist);
-  const fast = logRet(hist, Math.min(3, hist.length - 1));
-  const slow = logRet(hist, Math.min(9, hist.length - 1));
-  const spanF = Math.min(3, hist.length - 1);
-  const spanS = Math.min(9, hist.length - 1);
-  return 0.62 * (fast / (vol * Math.sqrt(spanF))) + 0.38 * (slow / (vol * Math.sqrt(spanS)));
+  const fast = logRet(hist, Math.min(6, hist.length - 1));
+  const slow = logRet(hist, Math.min(18, hist.length - 1));
+  const spanF = Math.min(6, hist.length - 1);
+  const spanS = Math.min(18, hist.length - 1);
+  return 0.55 * (fast / (vol * Math.sqrt(spanF))) + 0.45 * (slow / (vol * Math.sqrt(spanS)));
 }
 
 function median(xs: number[]): number {
@@ -133,13 +133,13 @@ function decide(batch: Batch): Order[] {
   for (const [sym, h] of held) {
     const age = batch.seq - (entryBar.get(sym) ?? batch.seq);
     const loss = h.cost > 0 ? 1 - h.value / h.cost : 0;
-    if ((loss > 0.045 && age >= 2) || (scores.get(sym) ?? 0) < -0.95) {
+    if ((loss > 0.035 && age >= 3) || (scores.get(sym) ?? 0) < -1.2) {
       pushSell(sym, 1);
       stopped = true;
     }
   }
   if (stopped) return orders;
-  if (batch.seq - lastRebalance < 3) return orders;
+  if (batch.seq - lastRebalance < 6) return orders;
   lastRebalance = batch.seq;
 
   // Regime gate: breadth and the median score set gross exposure. In a
@@ -149,10 +149,10 @@ function decide(batch: Batch): Order[] {
   const med = median(all);
   const breadth = all.filter((x) => x > 0).length / Math.max(1, all.length);
   let gross = 0;
-  if (med > 0.55 && breadth >= 0.55) gross = 0.92;
-  else if (med > 0.2) gross = 0.72;
-  else if (med > -0.1) gross = 0.45;
-  else if (med > -0.45) gross = 0.22;
+  if (med > 0.7 && breadth >= 0.55) gross = 0.9;
+  else if (med > 0.35) gross = 0.65;
+  else if (med > 0) gross = 0.4;
+  else if (med > -0.35) gross = 0.18;
   const drawdown = peakEquity > 0 ? 1 - equity / peakEquity : 0;
   if (drawdown > 0.08) gross = Math.min(gross, 0.25);
   else if (drawdown > 0.05) gross = Math.min(gross, 0.5);
@@ -162,7 +162,12 @@ function decide(batch: Batch): Order[] {
   const raw = new Map<string, number>();
   for (const sym of symbols) {
     const sc = scores.get(sym) ?? 0;
-    if (sc > 0.15) raw.set(sym, (sc - 0.1) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
+    // Hysteresis: a new name needs a strong score to enter, a held name
+    // only needs to avoid a clearly negative one to stay. Without the gap
+    // between those bars the bot flips positions on hourly noise and the
+    // 15 bps round trip eats the signal.
+    if (sc > 0.4) raw.set(sym, (sc - 0.25) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
+    else if (held.has(sym) && sc > -0.1) raw.set(sym, (sc + 0.35) / Math.pow(hourlyVol(closes.get(sym) ?? []), 0.7));
   }
   const target = new Map<string, number>();
   let rawSum = [...raw.values()].reduce((a, b) => a + b, 0);
@@ -183,13 +188,13 @@ function decide(batch: Batch): Order[] {
     .map((sym) => ({ sym, gap: (target.get(sym) ?? 0) - (held.get(sym)?.value ?? 0) / equity }))
     .sort((a, b) => a.gap - b.gap);
   for (const { sym, gap } of gaps) {
-    if (gap < -0.035) {
+    if (gap < -0.06) {
       const h = held.get(sym);
       if (h && h.value > 0) pushSell(sym, Math.min(1, (-gap * equity) / h.value));
     }
   }
   for (const { sym, gap } of [...gaps].reverse()) {
-    if (gap > 0.035 && buyBudget > equity * 0.01) {
+    if (gap > 0.06 && buyBudget > equity * 0.01) {
       const usd = Math.min(gap * equity, buyBudget);
       pushBuy(sym, usd);
       buyBudget -= usd;
